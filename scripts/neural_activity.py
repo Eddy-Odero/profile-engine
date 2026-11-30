@@ -130,11 +130,19 @@ def render_neural_activity_svg(
     order = sorted(range(52), key=lambda k: -tot[k])  # rank -> week index
     rank_of = {k: r for r, k in enumerate(order)}
 
-    # Date order: columns run oldest -> newest along the board's right-hand axis, so the
-    # latest week sits in the right-most column; the 12 unused lots at the start are parks.
+    # Fixed slots, anchored to the calendar: every week has one permanent lot, so a new
+    # week fills the next empty lot of the right-most column and nothing else moves.
+    # Columns hold 8 weeks each; the board shows the latest 8 columns, and only when the
+    # newest column is full does the next week start a fresh, empty column (the oldest
+    # column then drops off). Lots with no data (older than the year of history) are parks.
     lots = [(i, j) for i in range(_N) for j in range(_N)]
-    park_lots = lots[:12]
-    placed_wk = {wk: lots[12 + wk] for wk in range(52)}
+    _epoch = _dt.date(2023, 1, 1)  # a Sunday
+    _sun_now = end - _dt.timedelta(days=(end.weekday() + 1) % 7)
+    _ord_now = (_sun_now - _epoch).days // 7
+    _win_start = (_ord_now // _N - (_N - 1)) * _N
+    placed_wk = {wk: lots[_ord_now - (51 - wk) - _win_start] for wk in range(52)}
+    _used = set(placed_wk.values())
+    park_lots = [lt for lt in lots if lt not in _used]
 
     # Real calendar weeks: GitHub weeks run Sunday to Saturday, and the newest one ends today.
     real = [[_dt.date.fromisoformat(d) for d in w] for w in week_dates][-52:] if week_dates else None
